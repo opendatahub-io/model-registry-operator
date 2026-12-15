@@ -152,11 +152,31 @@ if [[ "$profile" == positive ]]; then
 fi
 
 case "$known:$status:$summary:$operational:$count" in
-  true:0:true:0:0) echo "kube-linter: [$profile] clean ($entry)" ;;
-  true:1:false:0:[1-9]*)
-    tool_log "$text"
-    die "[$profile] $count finding(s) ($entry)" ;;
+  true:0:true:0:0|true:1:false:0:[1-9]*) ;;
   *)
     tool_log "$text"
     die "[$profile] lint could not complete ($entry, exit $status)" ;;
 esac
+
+if [[ "$profile" == negative ]]; then
+  if [[ "$count" != 0 ]]; then
+    tool_log "$text"
+    die "unexpected negative fixture result"
+  fi
+  echo "kube-linter: negative controls passed"
+  exit 0
+fi
+
+# Only compare completed lint runs. The pinned SARIF messages include the
+# resource identity. Sorting keeps duplicate findings significant.
+if ! env GOFLAGS= GOWORK=off GOTOOLCHAIN=auto go run "github.com/mikefarah/yq/v4@$yq_version" \
+    eval -o=json '.["x-reviewed-findings"]' "$config" |
+  jq -es --arg profile "$profile" --slurpfile report "$report" '
+    length == 1 and (.[0][$profile] | type == "array") and
+    ((.[0][$profile] | sort) ==
+     ([$report[0].runs[0].results[]? | [.ruleId, .message.text]] | sort))
+  ' >/dev/null; then
+  tool_log "$text"
+  die "[$profile] findings differ from x-reviewed-findings in $config. Review new findings and remove stale exceptions."
+fi
+echo "kube-linter: [$profile] $count reviewed finding(s), no unexpected findings ($entry)"

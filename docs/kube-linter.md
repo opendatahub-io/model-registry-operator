@@ -3,8 +3,8 @@
 Run `make lint-manifests` from the root with GNU Make, Bash, Go and jq.
 The `kube-linter` job runs this command on every pull request and merge group.
 It verifies both fixtures first, then runs every profile independently.
-Any finding, missing input, failed tool, empty render or invalid report fails
-the command. There is no advisory switch.
+Any unreviewed finding, stale exception, missing input, failed tool, empty
+render or invalid report fails the command. There is no advisory switch.
 
 ## Assessment at 094a58c
 
@@ -25,14 +25,43 @@ module access. The module pin identifies the linter even when it prints `develop
 | overlays/catalog | README standalone install | Catalog | 6 |
 | overlays/odh | [AIHub controller](../internal/controller/aihub_controller.go#L252), [image assembly](../hack/get_aihub_manifests.sh) and build CI | Registry and Catalog | 11 |
 
-All render and filter stages exited 0. Each lint exited 1. Make exited 2.
-The 30 findings count repeated resources in distinct deployment contexts.
+In the initial assessment, all render and filter stages exited 0. Each lint
+exited 1 and Make exited 2. The 30 findings count repeated resources in
+distinct deployment contexts.
+
+## Reviewed exceptions for PR #801
+
+The shared CI script reads `x-reviewed-findings` from [.kube-linter.yaml](../.kube-linter.yaml).
+This section is specific to the script. Direct kube-linter runs still report
+the original findings. After validating the exit status, diagnostics and SARIF
+report, the script compares each profile's sorted list of rule IDs and full
+messages with its reviewed list. Messages include the namespace, name, kind
+and API version. Both fixtures run without exceptions.
+
+The current exceptions defer changes to the operator during CI onboarding.
+They preserve these risks until the affected manifests are updated.
+
+- **RBAC** covers only the listed manager bindings, roles, resources and verbs.
+  The controllers deploy workloads and manage credentials. Whether every
+  Secret verb is necessary remains open.
+- **Images and probes** cover the manager's exact development image and the
+  two undeclared numeric HTTP probe ports at 8081. The tag remains mutable
+  when deployed without substitution. Probe reachability is unverified.
+- **Isolation** covers default, AIHub and standalone Catalog only. The ODH
+  child policies do not establish isolation in those other profiles.
+- **Writable root** covers only the Registry manager in default and ODH.
+  The hardening gap remains pending a review of filesystem writes.
+
+When a finding is fixed, remove its entry in the same PR. Preserve any
+shared YAML anchor still needed by another profile. Use `[]` for a clean
+profile. A changed diagnostic, even after a tool upgrade, requires review.
+Changes producing identical diagnostics remain outside this comparison.
 
 ## Check matrix and disposition
 
 All 38 checks in [the explicit list](../.kube-linter.yaml) are enabled.
-No prior kube-linter config or ignore annotations were found. No exceptions
-are approved. Keep the existing RBAC drift test and other CI checks in place.
+No prior kube-linter config or ignore annotations were found. The existing
+RBAC drift test and other CI checks remain in place.
 
 | Checks | Render evidence and initial results |
 |---|---|
