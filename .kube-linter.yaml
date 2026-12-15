@@ -75,10 +75,7 @@ checks:
     # ===========================================================================
     - "no-liveness-probe"                 # Require liveness probes
     - "no-readiness-probe"                # Require readiness probes
-    # Probe ports must be declared by the container (container.ports). The API
-    # accepts probes targeting undeclared ports — runtime-works-today,
-    # nothing-cross-checks-it. Fires on the feast operator manager container
-    # (probes target 8081; the kubebuilder scaffold never declared ports).
+    # Keep both HTTP probes aligned with the declared manager health port.
     - "liveness-port"                      # Liveness probe port must be container-declared
     - "readiness-port"                     # Readiness probe port must be container-declared
     # ServiceMonitor selectors must resolve to a Service in the lint corpus —
@@ -222,7 +219,7 @@ customChecks:
 # Remove resolved entries. Never add a whole rule to checks.exclude.
 # The named anchors reuse only identical findings in the ODH bundle.
 # Defer the current workload and Secret grants, mutable development image,
-# undeclared port 8081 and writable Registry root pending operator changes.
+# and writable Registry root pending operator changes.
 # Only standalone and AIHub renders lack policies. ODH isolation stays enforced.
 # Identical diagnostics remain accepted. Changed or additional ones fail.
 # See docs/kube-linter.md for risks and removal instructions.
@@ -244,11 +241,6 @@ x-reviewed-findings:
         The container "manager" is using an invalid container image, "quay.io/opendatahub/model-registry-operator:latest". Please use images that are not blocked by the `BlockList` criteria : [".*:(latest)$" "^[^:]*$" "(.*/[^:]+)$"]
         object: model-registry-operator-system/model-registry-operator-controller-manager apps/v1, Kind=Deployment
     -
-      - liveness-port
-      - |-
-        container "manager" does not expose port 8081 for the HTTPGet
-        object: model-registry-operator-system/model-registry-operator-controller-manager apps/v1, Kind=Deployment
-    -
       - no-read-only-root-fs
       - |-
         container "manager" does not have a read-only root file system
@@ -257,11 +249,6 @@ x-reviewed-findings:
       - non-isolated-pod
       - |-
         pods created by this object are non-isolated
-        object: model-registry-operator-system/model-registry-operator-controller-manager apps/v1, Kind=Deployment
-    -
-      - readiness-port
-      - |-
-        container "manager" does not expose port 8081 for the HTTPGet
         object: model-registry-operator-system/model-registry-operator-controller-manager apps/v1, Kind=Deployment
   overlays/aihub:
     -
@@ -280,19 +267,9 @@ x-reviewed-findings:
         The container "manager" is using an invalid container image, "quay.io/opendatahub/model-registry-operator:latest". Please use images that are not blocked by the `BlockList` criteria : [".*:(latest)$" "^[^:]*$" "(.*/[^:]+)$"]
         object: opendatahub/aihub-controller-manager apps/v1, Kind=Deployment
     -
-      - liveness-port
-      - |-
-        container "manager" does not expose port 8081 for the HTTPGet
-        object: opendatahub/aihub-controller-manager apps/v1, Kind=Deployment
-    -
       - non-isolated-pod
       - |-
         pods created by this object are non-isolated
-        object: opendatahub/aihub-controller-manager apps/v1, Kind=Deployment
-    -
-      - readiness-port
-      - |-
-        container "manager" does not expose port 8081 for the HTTPGet
         object: opendatahub/aihub-controller-manager apps/v1, Kind=Deployment
   overlays/catalog:
     - &catalog-access-to-create-pods
@@ -310,20 +287,10 @@ x-reviewed-findings:
       - |-
         The container "manager" is using an invalid container image, "quay.io/opendatahub/model-registry-operator:latest". Please use images that are not blocked by the `BlockList` criteria : [".*:(latest)$" "^[^:]*$" "(.*/[^:]+)$"]
         object: opendatahub/catalog-controller-manager apps/v1, Kind=Deployment
-    - &catalog-liveness-port
-      - liveness-port
-      - |-
-        container "manager" does not expose port 8081 for the HTTPGet
-        object: opendatahub/catalog-controller-manager apps/v1, Kind=Deployment
     -
       - non-isolated-pod
       - |-
         pods created by this object are non-isolated
-        object: opendatahub/catalog-controller-manager apps/v1, Kind=Deployment
-    - &catalog-readiness-port
-      - readiness-port
-      - |-
-        container "manager" does not expose port 8081 for the HTTPGet
         object: opendatahub/catalog-controller-manager apps/v1, Kind=Deployment
   overlays/odh:
     - *catalog-access-to-create-pods
@@ -331,25 +298,13 @@ x-reviewed-findings:
     - *registry-access-to-create-pods
     - *registry-access-to-secrets
     - *catalog-latest-tag
-    - *catalog-liveness-port
-    - *catalog-readiness-port
     -
       - latest-tag
       - |-
         The container "manager" is using an invalid container image, "quay.io/opendatahub/model-registry-operator:latest". Please use images that are not blocked by the `BlockList` criteria : [".*:(latest)$" "^[^:]*$" "(.*/[^:]+)$"]
         object: opendatahub/model-registry-operator-controller-manager apps/v1, Kind=Deployment
     -
-      - liveness-port
-      - |-
-        container "manager" does not expose port 8081 for the HTTPGet
-        object: opendatahub/model-registry-operator-controller-manager apps/v1, Kind=Deployment
-    -
       - no-read-only-root-fs
       - |-
         container "manager" does not have a read-only root file system
-        object: opendatahub/model-registry-operator-controller-manager apps/v1, Kind=Deployment
-    -
-      - readiness-port
-      - |-
-        container "manager" does not expose port 8081 for the HTTPGet
         object: opendatahub/model-registry-operator-controller-manager apps/v1, Kind=Deployment
