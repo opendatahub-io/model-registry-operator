@@ -334,3 +334,5 @@ certificates/clean:
 	$(KUBECTL) delete --ignore-not-found=true secrets model-registry-db-credential
 	# delete k8s configmap
 	$(KUBECTL) delete --ignore-not-found=true configmaps model-registry-db-credential
+
+include hack/lint-manifests.mk
