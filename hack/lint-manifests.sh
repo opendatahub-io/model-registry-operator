@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Adapted from rhai-kube-linter b481183. Check a single isolated render
 # or a fixture with the same pinned tools and report validation.
+# Submit shared engine fixes to red-hat-data-services/rhoai-guardrail-skills
+# (.agents/skills/rhai-kube-linter) first, then sync them here to avoid drift.
 set -euo pipefail
 
 config=".kube-linter.yaml"

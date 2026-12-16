@@ -214,8 +214,9 @@ customChecks:
           ? "ServiceAccount subject is not created by any manifest in this lint run — the binding grants nothing unless the identity exists elsewhere (platform-provided identities need classification)"
           : ""
 
-# CI-only exceptions reviewed for PR #801. The shared script matches the
-# exact rule and SARIF message (including object identity) per render.
+# CI exceptions assessed under https://redhat.atlassian.net/browse/RHAI-138190
+# The shared script matches the exact rule and SARIF message (including
+# object identity) per render.
 # Remove resolved entries. Never add a whole rule to checks.exclude.
 # The named anchors reuse only identical findings in the ODH bundle.
 # Defer the current workload and Secret grants, mutable development image,

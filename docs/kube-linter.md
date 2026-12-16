@@ -6,11 +6,17 @@ It verifies both fixtures first, then runs every profile independently.
 Any unreviewed finding, stale exception, missing input, failed tool, empty
 render or invalid report fails the command. There is no advisory switch.
 
+Run lint against the same inputs as CI. By default, `make deploy IMG=...`
+edits `config/manager/kustomization.yaml` in place. For overlays with a
+`params.env` file, it edits that file instead. A local image override can
+change or remove a reviewed image finding. Check `git diff -- config` and
+undo only the deployment edits before rerunning lint.
+
 ## Manifest assessment
 
 The [RHAI skill](https://github.com/red-hat-data-services/rhoai-guardrail-skills/tree/b481183/.agents/skills/rhai-kube-linter)
 provided the baseline and shared engine. The [registry](../hack/lint-manifests.mk)
-runs `go run sigs.k8s.io/kustomize/kustomize/v5@v5.1.1 build --enable-helm config/<profile>`
+runs `go run sigs.k8s.io/kustomize/kustomize/v5@v5.1.1 build config/<profile>`
 using checked-in parameters. The [engine](../hack/lint-manifests.sh) streams each render
 through `go run github.com/mikefarah/yq/v4@v4.54.3 eval --header-preprocess=false 'select(. != null)' -`
 and `go run golang.stackrox.io/kube-linter/cmd/kube-linter@v0.8.3 lint`
@@ -20,15 +26,15 @@ module access. The module pin identifies the linter even when it prints `develop
 
 | Profile under config/ | Deployment evidence | Managers | Findings |
 |---|---|---|---:|
-| default | Makefile deploy default | Registry | 5 |
-| overlays/aihub | Parent [manifest source](https://github.com/opendatahub-io/opendatahub-operator/blob/a718de9/manifests-config.yaml#L52-L60) and [module path](https://github.com/opendatahub-io/opendatahub-operator/blob/a718de9/internal/controller/modules/aihub/handler.go#L38) | AIHub | 4 |
-| overlays/catalog | README standalone install | Catalog | 4 |
-| overlays/odh | [AIHub controller](../internal/controller/aihub_controller.go#L252), [image assembly](../hack/get_aihub_manifests.sh) and build CI | Registry and Catalog | 7 |
+| [default](../config/default/kustomization.yaml) | Makefile deploy default | Registry | 5 |
+| [overlays/aihub](../config/overlays/aihub/kustomization.yaml) | Parent [manifest source](https://github.com/opendatahub-io/opendatahub-operator/blob/a718de9/manifests-config.yaml#L52-L60) and [module path](https://github.com/opendatahub-io/opendatahub-operator/blob/a718de9/internal/controller/modules/aihub/handler.go#L38) | AIHub | 4 |
+| [overlays/catalog](../config/overlays/catalog/kustomization.yaml) | README standalone install | Catalog | 4 |
+| [overlays/odh](../config/overlays/odh/kustomization.yaml) | [AIHub controller](../internal/controller/aihub_controller.go#L252), [image assembly](../hack/get_aihub_manifests.sh) and build CI | Registry and Catalog | 7 |
 
 All four profiles passed `make lint-manifests` with 20 reviewed findings.
 Resources shared across profiles are counted separately for each deployment.
 
-## Reviewed exceptions for PR #801
+## Reviewed exceptions
 
 The shared CI script reads `x-reviewed-findings` from [.kube-linter.yaml](../.kube-linter.yaml).
 This section is specific to the script. Direct kube-linter runs still report
@@ -37,8 +43,9 @@ report, the script compares each profile's sorted list of rule IDs and full
 messages with its reviewed list. Messages include the namespace, name, kind
 and API version. Both fixtures run without exceptions.
 
-The current exceptions defer changes to the operator during CI onboarding.
-They preserve these risks until the affected manifests are updated.
+The [RHAI-138190 onboarding assessment](https://redhat.atlassian.net/browse/RHAI-138190)
+identified four areas for follow-up. These risks remain until the affected
+manifests are updated.
 
 - **RBAC** covers only the listed manager bindings, roles, resources and verbs.
   The controllers deploy workloads and manage credentials. Whether every
@@ -98,6 +105,12 @@ An externally created identity can require manual classification.
 
 ## Scope limits and input inventory
 
+The [profile registry](../hack/lint-manifests.mk) selects the four Kustomize
+roots linked in the assessment table. Each build follows the current resource,
+patch, generator and replacement references from that root. The
+[original input inventory](https://github.com/opendatahub-io/model-registry-operator/blob/38b8f9e5572963322d2eea414262961bae35129a/docs/kube-linter.md#L109-L195)
+records the files reviewed during onboarding.
+
 OpenShift and ODH core are composed into ODH. Running either alone would
 omit the bundle's policies. No published Helm roots were found. Unreferenced
 ODH extras, cert-manager fragments, unused patches, sample and test data,
@@ -105,91 +118,3 @@ release copies, metadata and externally maintained manifests do not form
 part of these deployments. The S3 OpenShift Template renders as a wrapper.
 Processed Jobs, other upload examples, controller-generated resources, platform
 overrides and live behavior are outside this assessment.
-
-The following 81 tracked inputs include bases, transformations and parameters.
-The registry follows Kustomize references automatically. Refresh this snapshot
-when deployment roots or dependencies change.
-
-```text
-config/crd/bases/modelregistry.opendatahub.io_modelregistries.yaml
-config/crd/kustomization.yaml
-config/crd/kustomizeconfig.yaml
-config/default/kustomization.yaml
-config/default/manager_auth_proxy_patch.yaml
-config/jobs-async-upload/jobs-async-upload-s3-to-oci-template.yaml
-config/jobs-async-upload/kustomization.yaml
-config/manager/kustomization.yaml
-config/manager/manager.yaml
-config/overlays/aihub/aihub.opendatahub.io_catalogs.yaml
-config/overlays/aihub/components.platform.opendatahub.io_aihubs.yaml
-config/overlays/aihub/kustomization.yaml
-config/overlays/aihub/manager.yaml
-config/overlays/aihub/metrics_service.yaml
-config/overlays/aihub/params.env
-config/overlays/aihub/rbac/clusterrolebinding.yaml
-config/overlays/aihub/rbac/kustomization.yaml
-config/overlays/aihub/rbac/leader_election_role.yaml
-config/overlays/aihub/rbac/leader_election_role_binding.yaml
-config/overlays/aihub/rbac/metrics_auth_role.yaml
-config/overlays/aihub/rbac/metrics_auth_role_binding.yaml
-config/overlays/aihub/rbac/role.yaml
-config/overlays/aihub/rbac/service_account.yaml
-config/overlays/aihub/rbac/tls_profile_reader_role.yaml
-config/overlays/aihub/rbac/tls_profile_reader_role_binding.yaml
-config/overlays/aihub/replacements.yaml
-config/overlays/catalog/aihub.opendatahub.io_catalogs.yaml
-config/overlays/catalog/kustomization.yaml
-config/overlays/catalog/manager.yaml
-config/overlays/catalog/params.env
-config/overlays/catalog/rbac/clusterrolebinding.yaml
-config/overlays/catalog/rbac/kustomization.yaml
-config/overlays/catalog/rbac/leader_election_role.yaml
-config/overlays/catalog/rbac/leader_election_role_binding.yaml
-config/overlays/catalog/rbac/metrics_auth_role.yaml
-config/overlays/catalog/rbac/metrics_auth_role_binding.yaml
-config/overlays/catalog/rbac/role.yaml
-config/overlays/catalog/rbac/service_account.yaml
-config/overlays/catalog/rbac/tls_profile_reader_role.yaml
-config/overlays/catalog/rbac/tls_profile_reader_role_binding.yaml
-config/overlays/catalog/replacements.yaml
-config/overlays/catalog/webhook.yaml
-config/overlays/catalog/webhook_service.yaml
-config/overlays/odh/core/kustomization.yaml
-config/overlays/odh/core/params.env
-config/overlays/odh/core/patches/auth_proxy_service_patch.yaml
-config/overlays/odh/core/patches/delete-namespace.yaml
-config/overlays/odh/core/patches/manager_auth_proxy_patch.yaml
-config/overlays/odh/core/patches/manager_istio_config_patch.yaml
-config/overlays/odh/core/patches/manager_migration_env_patch.yaml
-config/overlays/odh/core/patches/manager_webhook_patch.yaml
-config/overlays/odh/core/patches/mutatingwh_cainjection_patch.yaml
-config/overlays/odh/core/patches/servicemonitor_selector_patch.yaml
-config/overlays/odh/core/patches/validatingwh_cainjection_patch.yaml
-config/overlays/odh/core/patches/webhook_in_modelregistries.yaml
-config/overlays/odh/core/patches/webhook_service_patch.yaml
-config/overlays/odh/core/replacements.yaml
-config/overlays/odh/kustomization.yaml
-config/overlays/odh/network-policies/catalog-operator-network-policy.yaml
-config/overlays/odh/network-policies/kustomization.yaml
-config/overlays/odh/network-policies/model-registry-operator-network-policy.yaml
-config/overlays/openshift/kustomization.yaml
-config/overlays/openshift/servicemonitor_patch.yaml
-config/overlays/openshift/tls_clusterrole.yaml
-config/overlays/openshift/tls_clusterrole_binding.yaml
-config/prometheus/kustomization.yaml
-config/prometheus/monitor.yaml
-config/rbac/auth_proxy_service.yaml
-config/rbac/kustomization.yaml
-config/rbac/leader_election_role.yaml
-config/rbac/leader_election_role_binding.yaml
-config/rbac/metrics_auth_role.yaml
-config/rbac/metrics_auth_role_binding.yaml
-config/rbac/metrics_reader_role.yaml
-config/rbac/role.yaml
-config/rbac/role_binding.yaml
-config/rbac/service_account.yaml
-config/webhook/kustomization.yaml
-config/webhook/kustomizeconfig.yaml
-config/webhook/manifests.yaml
-config/webhook/service.yaml
-```
