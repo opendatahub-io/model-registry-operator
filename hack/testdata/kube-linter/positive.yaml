@@ -1,0 +1,37 @@
+# Four findings. The namespace-less ClusterRoleBinding also fails existence.
+# RoleBinding in team-a with a namespace-less subject "worker"; the only
+# "worker" ServiceAccount in the corpus lives in team-b, so the subject
+# resolves to team-a/worker, which nothing creates.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: worker
+  namespace: team-b
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: rb-cross-ns
+  namespace: team-a
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: some-role
+subjects:
+- kind: ServiceAccount
+  name: worker
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: no-system-group-binding}
+roleRef: {kind: ClusterRole, name: reader, apiGroup: rbac.authorization.k8s.io}
+subjects:
+- {kind: Group, name: "system:authenticated", apiGroup: rbac.authorization.k8s.io}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: sa-subject-namespace}
+roleRef: {kind: ClusterRole, name: reader, apiGroup: rbac.authorization.k8s.io}
+subjects:
+- {kind: ServiceAccount, name: manager}
