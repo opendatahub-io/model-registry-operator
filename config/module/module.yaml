@@ -12,7 +12,7 @@ spec:
   manifests:
     format: kustomize
     kustomize:
-      path: ../config/overlays/aihub
+      path: ../overlays/aihub
   relatedImages:
     - RELATED_IMAGE_ODH_MODEL_REGISTRY_OPERATOR_IMAGE
     - RELATED_IMAGE_ODH_MODEL_REGISTRY_IMAGE
