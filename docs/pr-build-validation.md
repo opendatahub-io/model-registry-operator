@@ -14,6 +14,13 @@ Merge groups always run. **Build Validation Summary** accepts only a successful
 gate with a successful relevant run or a skipped irrelevant run. A missing
 output, failure, cancellation or unexpected skip fails the summary.
 
+The two lanes fail closed differently because only one of them publishes a
+summary. Build Validation Summary runs on `always()` and rejects anything it
+does not recognise. [Build](../.github/workflows/build.yml) has no summary, and
+a skipped job does not block a merge, so it instead defaults to building and
+skips only on an explicit irrelevant verdict. A gate that fails or reports
+nothing therefore runs the Go build rather than silently passing it.
+
 For the January 2027 rollout, verify a relevant run and a documentation-only
 run in Actions. Require **Build Validation Summary** from GitHub Actions on
 `main` after it reports on HEAD. Preserve other required checks. The workflow
@@ -68,6 +75,11 @@ packages or RPMs. PyYAML is a test tool.
   `config/overlays/aihub`, the source consumed by the parent operator.
 - Check manager flags, duplicate environment names, image replacements, expected
   CRDs and Deployments, role references and namespaced service accounts.
+  Both images are seeded into every `params.env` and asserted after rendering,
+  so a mis-wired replacement fails. The operand key differs by overlay: ODH core
+  reads `IMAGES_REST_SERVICE`, AIHub reads `RELATED_IMAGE_ODH_MODEL_REGISTRY_IMAGE`,
+  and Catalog managers declare no operand. Default and OpenShift carry static
+  defaults and are only checked for internal consistency.
   Require both cluster manager and namespaced election grants. Kind performs
   strict server dry-runs except for OpenShift Template and ServiceMonitor.
   These checks do not evaluate every permission or external RBAC consumer.
@@ -133,6 +145,7 @@ recovery or a hosted workflow result.
 | Duplicate an environment entry | `duplicate environment variable` |
 | Change the manager command or add an unknown flag | `unexpected manager command` or `unsupported flag --bad-flag` |
 | Change default or composed Catalog image | `inconsistent image` or `catalog-controller-manager operator image substitution failed` |
+| Point the ODH core or AIHub operand replacement at another `params.env` key | `model-registry-operator-controller-manager operand image substitution failed` and `aihub-controller-manager operand image substitution failed` |
 | Server dry-run with negative replicas | `spec.replicas: Invalid value: -1: must be greater than or equal to 0` |
 | Server dry-run with no storage version | `must have exactly one version marked as storage version` |
 | Wrong registry owner or REST image | `Unexpected registry owner or image, expected operand` |
@@ -141,3 +154,4 @@ recovery or a hosted workflow result.
 | Return a nonzero client status from either health endpoint | Both probes exited 1 independently |
 | Add Dockerfile to docs-only input, or include a newline in an API file name | `relevant=true` versus `relevant=false` for docs alone |
 | Skip a relevant build, fail or cancel a job, omit gate output, or report success for an irrelevant build | Summary exited 1 for all seven invalid combinations. Both allowed combinations exited 0. |
+| Fail the gate, or leave its output empty, ahead of Build | Build runs instead of skipping. Only an explicit `relevant=false` skips it. Evaluated from the condition, not from a hosted run. |

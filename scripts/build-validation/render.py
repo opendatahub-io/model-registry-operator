@@ -22,6 +22,11 @@ BUNDLES = {
     "overlays/odh": ({CORE, "catalog"}, {MR, CATALOG}),
     "overlays/aihub": ({"aihub"}, {AIHUB, CATALOG}),
 }
+# params.env keys each overlay sources its images from. The operand key
+# diverges: the ODH core overlay reads IMAGES_REST_SERVICE while AIHub reads
+# the RELATED_IMAGE name, so both have to be seeded to exercise the wiring.
+OPERATOR_KEYS = ("IMAGES_MODELREGISTRY_OPERATOR", OPERATOR)
+OPERAND_KEYS = ("IMAGES_REST_SERVICE", REST)
 
 
 def require(condition, message):
@@ -82,6 +87,12 @@ def validate(bundle, docs, work, image, operand):
         else:
             require(manager["image"] == env[OPERATOR]["value"] == image,
                     f"{name} operator image substitution failed")
+            # Catalog managers declare no operand. The rest take it from
+            # params.env through a replacement, so a broken wiring would ship
+            # a manager that deploys the wrong registry image.
+            if REST in env:
+                require(env[REST]["value"] == operand,
+                        f"{name} operand image substitution failed")
         if bundle == "default":
             manager["image"] = env[OPERATOR]["value"] = image
             manager["imagePullPolicy"] = "Never"
@@ -103,9 +114,13 @@ def main():
     # AIHub itself is consumed from source, outside the embedded child tree.
     # The composed ODH bundle also includes the sibling catalog overlay.
     require(not any(p.is_symlink() for p in work.rglob("*")), "unexpected manifest symlink")
+    seeded = {key: image for key in OPERATOR_KEYS}
+    seeded.update({key: operand for key in OPERAND_KEYS})
     for params in work.rglob("params.env"):
-        text = re.sub(r"^(IMAGES_MODELREGISTRY_OPERATOR|RELATED_IMAGE_ODH_MODEL_REGISTRY_OPERATOR_IMAGE)=.*$",
-                      rf"\g<1>={image}", params.read_text(), flags=re.M)
+        text = params.read_text()
+        for key, value in seeded.items():
+            line = f"{key}={value}"
+            text = re.sub(rf"^{re.escape(key)}=.*$", lambda _, line=line: line, text, flags=re.M)
         params.write_text(text)
     for bundle in BUNDLES:
         path = (work if bundle == "overlays/aihub" else tree) / bundle

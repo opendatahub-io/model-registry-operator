@@ -13,7 +13,10 @@ jobs:
       contents: read
   build:
     needs: relevance
-    if: needs.relevance.outputs.relevant == 'true'
+    # Default to building. A skipped job does not block a merge, so gating on
+    # `== 'true'` would silently drop this job whenever the gate itself fails
+    # or reports nothing. Only an explicit irrelevant verdict skips.
+    if: ${{ !cancelled() && needs.relevance.outputs.relevant != 'false' }}
     permissions:
       contents: read
     runs-on: ubuntu-latest
