@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../config/samples/mysql
+# Keep the single test database small enough to share a node with the API server.
+patches:
+  - target:
+      kind: Deployment
+      name: model-registry-db
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --performance-schema=OFF
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --innodb-buffer-pool-size=32M
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --max-connections=30
