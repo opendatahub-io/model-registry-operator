@@ -11,17 +11,24 @@ manager=model-registry-operator-controller-manager
 owned=false
 container=
 k() { "${KUBECTL:-kubectl}" --context "kind-$cluster" "$@"; }
+# Nothing here may abort the trap or rewrite the script status: a failing
+# teardown command would leak the temporary tree and turn a clean run into a
+# failure. Diagnostics and the cluster delete need $work/kubeconfig, so the
+# temporary tree is removed after them.
 cleanup() {
+  local status=$1
+  set +e
   if [[ $owned == true ]]; then
-    if [[ $1 != 0 ]]; then
-      k --request-timeout=10s get pods -A -o wide || true
-      k --request-timeout=10s get events -A --sort-by=.lastTimestamp | tail -40 || true
-      k --request-timeout=10s logs -n "$ns" "deployment/$manager" --tail=80 || true
+    if [[ $status != 0 ]]; then
+      k --request-timeout=10s get pods -A -o wide
+      k --request-timeout=10s get events -A --sort-by=.lastTimestamp | tail -40
+      k --request-timeout=10s logs -n "$ns" "deployment/$manager" --tail=80
     fi
-    kind delete cluster --name "$cluster" || true
+    kind delete cluster --name "$cluster"
   fi
-  if [[ -n $container ]]; then "$engine" rm "$container" >/dev/null; fi
   rm -rf "$work"
+  if [[ -n $container ]]; then "$engine" rm "$container" >/dev/null; fi
+  exit "$status"
 }
 trap 'cleanup $?' EXIT
 
@@ -38,8 +45,10 @@ mkdir "$work/overlays"
 cp -R config/overlays/aihub "$work/overlays/"
 "${PYTHON:-/usr/bin/python3}" scripts/build-validation/render.py "$work" "$image" "$operand"
 
-kind create cluster --name "$cluster" --kubeconfig "$KUBECONFIG" --wait 120s
+# Claim the cluster first: a node that comes up and then fails the wait is still
+# left behind by kind for inspection, so cleanup has to own it either way.
 owned=true
+kind create cluster --name "$cluster" --kubeconfig "$KUBECONFIG" --wait 120s
 if [[ $engine == podman ]]; then
   podman save -o "$work/image.tar" "$image"
   kind load image-archive --name "$cluster" "$work/image.tar"
@@ -66,9 +75,20 @@ pod=$(k get pods -n "$ns" -l control-plane=controller-manager -o json | jq -er -
   | select(.spec.securityContext.runAsNonRoot == true)
   | select(any(.spec.containers[]; .name == "manager" and .image == $image))
   | select(any(.status.containerStatuses[]; .name == "manager" and .ready and .restartCount == 0
-                and .state.running and (.user.linux.uid > 0)))
+                and .state.running))
   | .metadata.name
-') || { echo "Expected one ready, non-root manager running $image with zero restarts"; exit 1; }
+') || { echo "Expected one ready manager running $image with runAsNonRoot and zero restarts"; exit 1; }
+# The effective UID is asserted separately: .status.containerStatuses[].user is
+# the ContainerUser field, reported only by a kubelet and runtime that support
+# it (Kubernetes 1.33 and later). Folding it into the select above would report
+# an unsupported node as an unready manager.
+uid=$(k get pod -n "$ns" "$pod" -o json | jq -r '
+  .status.containerStatuses[] | select(.name == "manager") | .user.linux.uid // "unreported"')
+case $uid in
+  unreported|'') echo "Node does not report a runtime UID for $pod; pin a Kind node image that does"; exit 1 ;;
+  0) echo "Manager $pod runs as root"; exit 1 ;;
+esac
+echo "Manager $pod runs as UID $uid"
 # Both handlers return an empty 200. kubectl fails on non-2xx responses.
 for endpoint in healthz readyz; do
   echo "Checking $endpoint"

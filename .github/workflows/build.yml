@@ -14,6 +14,8 @@ jobs:
   build:
     needs: relevance
     if: needs.relevance.outputs.relevant == 'true'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1

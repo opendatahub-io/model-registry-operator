@@ -136,7 +136,8 @@ recovery or a hosted workflow result.
 | Server dry-run with negative replicas | `spec.replicas: Invalid value: -1: must be greater than or equal to 0` |
 | Server dry-run with no storage version | `must have exactly one version marked as storage version` |
 | Wrong registry owner or REST image | `Unexpected registry owner or image, expected operand` |
-| Manager image mismatch, non-root disabled, UID 0, unready or one restart | `Expected one ready, non-root manager running manager with zero restarts` |
+| Manager image mismatch, non-root disabled, unready or one restart | `Expected one ready manager running manager with runAsNonRoot and zero restarts` |
+| Report UID 0, or drop the container status `user` field a pre-1.33 node omits | `Manager runs as root`, and `Node does not report a runtime UID` for the absent field |
 | Return a nonzero client status from either health endpoint | Both probes exited 1 independently |
 | Add Dockerfile to docs-only input, or include a newline in an API file name | `relevant=true` versus `relevant=false` for docs alone |
 | Skip a relevant build, fail or cancel a job, omit gate output, or report success for an irrelevant build | Summary exited 1 for all seven invalid combinations. Both allowed combinations exited 0. |
