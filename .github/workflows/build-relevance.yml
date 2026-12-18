@@ -1,0 +1,40 @@
+name: Build relevance
+on:
+  workflow_call:
+    outputs:
+      relevant:
+        value: ${{ jobs.changes.outputs.relevant }}
+permissions:
+  contents: read
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      relevant: ${{ steps.diff.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          relevant=true
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            git diff --no-renames --name-only -z "$BASE...HEAD" > "$RUNNER_TEMP/changes"
+            relevant=false
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                docs/*|.github/ISSUE_TEMPLATE/*|.github/dependabot.yml|.github/pull_request_template.md) continue ;;
+                */*) ;;
+                *.md|LICENSE*|.gitignore) continue ;;
+              esac
+              relevant=true
+              break
+            done < "$RUNNER_TEMP/changes"
+          fi
+          echo "relevant=$relevant" >> "$GITHUB_OUTPUT"

@@ -5,19 +5,15 @@ on:
     branches:
       - 'main'
   pull_request:
-    paths-ignore:
-      - 'LICENSE*'
-      - 'DOCKERFILE*'
-      - '**.gitignore'
-      - '**.md'
-      - '**.txt'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/dependabot.yml'
-      - 'docs/**'
-      - 'scripts/**'
 
 jobs:
+  relevance:
+    uses: ./.github/workflows/build-relevance.yml
+    permissions:
+      contents: read
   build:
+    needs: relevance
+    if: needs.relevance.outputs.relevant == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1

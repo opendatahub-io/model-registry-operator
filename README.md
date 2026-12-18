@@ -7,6 +7,8 @@ The Model Registry Operator is a controller for deploying [OpenShift AI Model Re
 ## Description
 The controller reconciles `ModelRegistry` Custom Resources to deploy a Model Registry instance and creates a service for its API. See [docs/architecture.md](docs/architecture.md) for an architecture overview and diagram.
 
+See [PR build validation](docs/pr-build-validation.md) for image and manifest checks, local commands, skip rules and coverage limits.
+
 ## Getting Started
 You’ll need a Kubernetes cluster to run against. You can use [KIND](https://sigs.k8s.io/kind) to get a local cluster for testing, or run against a remote cluster.
 **Note:** Your controller will automatically use the current context in your kubeconfig file (i.e. whatever cluster `kubectl cluster-info` shows).
