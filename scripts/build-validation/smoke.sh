@@ -72,14 +72,19 @@ k get deployment modelregistry-sample -o json | jq -e --arg image "$operand" '
 ' || { echo "Unexpected registry owner or image, expected $operand"; exit 1; }
 pod=$(k get pods -n "$ns" -l control-plane=controller-manager -o json | jq -er --arg image "$image" '
   .items | select(length == 1) | .[0]
-  | select(.spec.securityContext.runAsNonRoot == true)
-  | select(any(.spec.containers[]; .name == "manager" and .image == $image))
+  | .spec.securityContext as $policy
+  | select($policy.runAsNonRoot == true)
+  | select(any(.spec.containers[];
+      .name == "manager" and .image == $image
+      and .securityContext.runAsNonRoot != false
+      and (.securityContext.runAsUser // $policy.runAsUser) != 0))
   | select(any(.status.containerStatuses[]; .name == "manager" and .ready and .restartCount == 0
                 and .state.running))
   | .metadata.name
-') || { echo "Expected one ready manager running $image with runAsNonRoot and zero restarts"; exit 1; }
-# Older nodes can omit the runtime UID. The image user and pod policy
-# checks above still apply.
+') || { echo "Expected one ready manager running $image with a non-root policy and zero restarts"; exit 1; }
+# When the runtime UID is missing, the checks above still require a non-root
+# image user and pod policy, reject runAsNonRoot=false on the manager, and
+# reject UID 0 from either the manager or its inherited pod settings.
 uid=$(k get pod -n "$ns" "$pod" -o json | jq -er '
   .status.containerStatuses[] | select(.name == "manager") | .user.linux.uid // "unreported"')
 case $uid in

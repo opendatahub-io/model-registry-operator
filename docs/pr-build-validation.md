@@ -92,8 +92,10 @@ packages or RPMs. PyYAML is a test tool.
   availability and a controller-owned Deployment using the supplied registry
   digest. Check manager readiness, image, non-root policy, zero restarts and
   both HTTP health endpoints. A reported runtime UID of zero fails the check.
-  If the node omits the UID, warn and rely on the numeric non-root image user
-  and pod policy. The registry digest comes from a live pull of
+  Require pod `runAsNonRoot` and reject any manager override that disables it.
+  Reject UID 0 whether set on the manager or inherited from the pod. If the
+  node omits the runtime UID, warn and rely on these checks and the numeric
+  non-root image user. The registry digest comes from a live pull of
   the default tag. Quay, Oracle MySQL and node image availability affect runs.
 - [Build](../.github/workflows/build.yml) owns generation drift, tests and Go
   lint. [Kube-linter](kube-linter.md) owns manifest lint. The main-branch
@@ -152,8 +154,9 @@ recovery or a hosted workflow result.
 | Server dry-run with negative replicas | `spec.replicas: Invalid value: -1: must be greater than or equal to 0` |
 | Server dry-run with no storage version | `must have exactly one version marked as storage version` |
 | Wrong registry owner or REST image | `Unexpected registry owner or image, expected operand` |
-| Manager image mismatch, non-root disabled, unready or one restart | `Expected one ready manager running manager with runAsNonRoot and zero restarts` |
+| Manager image mismatch, non-root disabled, unready or one restart | `Expected one ready manager running manager with a non-root policy and zero restarts` |
 | Report UID 0 | `Manager pod runs as root` |
+| Omit runtime UID and disable `runAsNonRoot` on the manager or set UID 0 on the manager or pod | Rejected before health probes |
 | Omit the manager status `user` field | Warned about the missing runtime UID and continued through both health checks |
 | Return a nonzero client status from either health endpoint | Both probes exited 1 independently |
 | Add Dockerfile to docs-only input, or include a newline in an API file name | `relevant=true` versus `relevant=false` for docs alone |
