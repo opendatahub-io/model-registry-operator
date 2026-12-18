@@ -3,7 +3,17 @@
 set -euo pipefail
 engine=${CONTAINER_TOOL:-docker}
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+images=()
+cleanup() {
+  local status=$?
+  set +e
+  if (( ${#images[@]} )); then
+    "$engine" image rm "${images[@]}" >/dev/null
+  fi
+  rm -rf "$work"
+  exit "$status"
+}
+trap cleanup EXIT
 if [[ -d .tekton ]]; then
   echo 'Review new .tekton targets and update the build inventory' >&2
   exit 1
@@ -32,5 +42,6 @@ for variant in upstream konflux; do
   image="localhost/mro-$variant:$(git rev-parse --short HEAD)-$$"
   echo "Building $image from $file"
   "$engine" build -t "$image" -f "$file" .
+  images+=("$image")
   scripts/build-validation/smoke.sh "$image" "$operand"
 done

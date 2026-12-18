@@ -1,12 +1,12 @@
 # PR build validation
 
 [PR build validation](../.github/workflows/pr-build-validation.yml) replaces the
-old image PR workflow and keeps its `build-and-test-image` job. It runs on the
-PR head SHA and on merge groups. The [shared relevance job](../.github/workflows/build-relevance.yml)
+old image PR workflow and keeps its `build-and-test-image` job. It tests the
+PR merge result and runs on merge groups. The [shared relevance job](../.github/workflows/build-relevance.yml)
 also gates the existing Go build. Both workflows start even for documentation
 changes so required jobs can report an intentional skip.
 
-The gate compares the merge base with HEAD, considers both paths of renames
+The gate compares the PR base with the merge result, considers both paths of renames
 and reads NUL-delimited names. Only changes confined to `docs/`, root Markdown,
 root `LICENSE*`, root `.gitignore`, issue templates, the PR template and
 Dependabot configuration skip the expensive jobs. A mixed diff runs them.
@@ -44,7 +44,8 @@ For the Go check alone run `scripts/build-validation/preflight.sh`.
 Set `PYTHON` to a Python with PyYAML if it differs from `/usr/bin/python3`.
 For Podman set `CONTAINER_TOOL=podman` and `KIND_EXPERIMENTAL_PROVIDER=podman`.
 The script obtains Kustomize through the Makefile. Each image gets a new
-Kind cluster and private kubeconfig. On a failure, inspect the first failing
+Kind cluster and private kubeconfig. The script removes its local operator
+image tags on exit. On a failure, inspect the first failing
 command, the pod events and the manager logs before retrying.
 
 ## Build inventory
@@ -89,8 +90,10 @@ packages or RPMs. PyYAML is a test tool.
   [test overlay](../manifests/pr-testing/kustomization.yaml) that reduces
   database memory use on the single Kind node. Require registry
   availability and a controller-owned Deployment using the supplied registry
-  digest. Check manager readiness, image, runtime UID, non-root policy, zero restarts and
-  both HTTP health endpoints. The registry digest comes from a live pull of
+  digest. Check manager readiness, image, non-root policy, zero restarts and
+  both HTTP health endpoints. A reported runtime UID of zero fails the check.
+  If the node omits the UID, warn and rely on the numeric non-root image user
+  and pod policy. The registry digest comes from a live pull of
   the default tag. Quay, Oracle MySQL and node image availability affect runs.
 - [Build](../.github/workflows/build.yml) owns generation drift, tests and Go
   lint. [Kube-linter](kube-linter.md) owns manifest lint. The main-branch
@@ -150,7 +153,8 @@ recovery or a hosted workflow result.
 | Server dry-run with no storage version | `must have exactly one version marked as storage version` |
 | Wrong registry owner or REST image | `Unexpected registry owner or image, expected operand` |
 | Manager image mismatch, non-root disabled, unready or one restart | `Expected one ready manager running manager with runAsNonRoot and zero restarts` |
-| Report UID 0, or drop the container status `user` field a pre-1.33 node omits | `Manager runs as root`, and `Node does not report a runtime UID` for the absent field |
+| Report UID 0 | `Manager pod runs as root` |
+| Omit the manager status `user` field | Warned about the missing runtime UID and continued through both health checks |
 | Return a nonzero client status from either health endpoint | Both probes exited 1 independently |
 | Add Dockerfile to docs-only input, or include a newline in an API file name | `relevant=true` versus `relevant=false` for docs alone |
 | Skip a relevant build, fail or cancel a job, omit gate output, or report success for an irrelevant build | Summary exited 1 for all seven invalid combinations. Both allowed combinations exited 0. |

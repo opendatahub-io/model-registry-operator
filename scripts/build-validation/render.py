@@ -42,7 +42,7 @@ def check_rbac(objects):
         ref = obj["roleRef"]
         role = (ref["kind"], ns if ref["kind"] == "Role" else "", ref["name"])
         require(role in objects, f"{name} references missing role {role}")
-        for subject in obj["subjects"]:
+        for subject in obj.get("subjects", []):
             if subject["kind"] == "ServiceAccount":
                 sa = (subject.get("namespace", ns), subject["name"])
                 require(("ServiceAccount", *sa) in objects, f"{name} references missing account {sa}")
@@ -80,8 +80,11 @@ def validate(bundle, docs, work, image, operand):
         help_text = (work / f"{prefix}.help").read_text()
         flags = set(re.findall(r"--[\w-]+", help_text))
         for arg in args[len(command):]:
-            require(arg.split("=")[0] in flags, f"{name} unsupported flag {arg}")
+            if arg.startswith("-"):
+                require(arg.split("=")[0] in flags, f"{name} unsupported flag {arg}")
         env = {e["name"]: e for e in manager["env"]}
+        if prefix != "catalog":
+            require(REST in env, f"{name} missing {REST}")
         if bundle in ("default", "overlays/openshift"):
             require(manager["image"] == env[OPERATOR]["value"], f"{name} inconsistent image")
         else:
@@ -90,8 +93,8 @@ def validate(bundle, docs, work, image, operand):
             # Catalog managers declare no operand. The rest take it from
             # params.env through a replacement, so a broken wiring would ship
             # a manager that deploys the wrong registry image.
-            if REST in env:
-                require(env[REST]["value"] == operand,
+            if prefix != "catalog":
+                require(env[REST].get("value") == operand,
                         f"{name} operand image substitution failed")
         if bundle == "default":
             manager["image"] = env[OPERATOR]["value"] = image
