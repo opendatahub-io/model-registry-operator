@@ -32,6 +32,9 @@ jobs:
             sudo apt-get install -y python3-yaml
           fi
       - name: Validate upstream and odh-model-registry-operator
+        env:
+          # Downstream forks carry their own .tekton files; only ODH's are inventoried.
+          CHECK_TEKTON: ${{ github.repository == 'opendatahub-io/model-registry-operator' }}
         run: |
           set -euo pipefail
           scripts/validate-build.sh 2>&1 | tee "$RUNNER_TEMP/build-validation.log"
