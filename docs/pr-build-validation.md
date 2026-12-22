@@ -52,13 +52,14 @@ command, the pod events and the manager logs before retrying.
 
 | Source | Recipe and context | Inputs |
 | --- | --- | --- |
-| Upstream, no local `.tekton` PR targets | [Dockerfile](../Dockerfile), repository root | Native TARGETOS and TARGETARCH defaults, no overrides |
+| Upstream, plus the `stable` branch's local ODH `.tekton` PR and push PipelineRuns | [Dockerfile](../Dockerfile), repository root | Native TARGETOS and TARGETARCH defaults, no overrides |
 | [Downstream PR PipelineRun](https://github.com/red-hat-data-services/model-registry-operator/blob/71c55d621eb1a15ddd73bfed75007356435f4dd1/.tekton/odh-model-registry-operator-pull-request.yaml) | [Dockerfile.konflux](https://github.com/red-hat-data-services/model-registry-operator/blob/71c55d621eb1a15ddd73bfed75007356435f4dd1/Dockerfile.konflux), repository root | No build arguments, SOURCE_CODE defaults to dot, CGO and strict FIPS runtime, gomod prefetch at root |
 
 The downstream recipe is pinned by commit and SHA-256 and built against the
 upstream checkout. Review both linked files before updating the revision and
-digest in [validate-build.sh](../scripts/validate-build.sh). A new local
-`.tekton` directory stops the lane for inventory review. CI covers Linux x86_64.
+digest in [validate-build.sh](../scripts/validate-build.sh). The `stable`
+branch's two local `.tekton` files are allowlisted by SHA-256; any new, changed
+or removed `.tekton` file stops the lane for inventory review. CI covers Linux x86_64.
 The downstream ARM64 leg, source image, index, signing, policy and downstream
 source changes are outside this check.
 
@@ -133,7 +134,7 @@ recovery or a hosted workflow result.
 
 | Injection | Observed failure or gate decision |
 | --- | --- |
-| Add `.tekton` | `Review new .tekton targets and update the build inventory` |
+| Add or change a `.tekton` file outside the allowlist | `Review new .tekton targets and update the build inventory` |
 | Corrupt the pinned recipe | `shasum: WARNING: 1 computed checksum did NOT match` |
 | Empty the module checksum file | `missing or empty go.sum` |
 | Remove just the Cobra checksum | `missing go.sum entry for module providing package github.com/spf13/cobra` |

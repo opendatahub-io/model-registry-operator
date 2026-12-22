@@ -14,9 +14,22 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
-if [[ -d .tekton ]]; then
-  echo 'Review new .tekton targets and update the build inventory' >&2
-  exit 1
+# The stable branch carries these ODH Konflux PipelineRuns; both build the
+# root Dockerfile covered by the upstream variant. Any other change needs review.
+known_tekton='1ff11990b38e7d832b8fdd2a8604d47f0005b2332d7caa670cb362d2f534c547  .tekton/odh-model-registry-operator-pull-request.yaml
+d5640dbc03724c08e9dd44484d30dfc9e4d91c8a29b6091a96083741701bff48  .tekton/odh-model-registry-operator-push.yaml'
+if [[ -e .tekton ]]; then
+  invalid_tekton=$(find .tekton ! -type d ! -type f -print -quit)
+  if [[ -n "$invalid_tekton" ]]; then
+    printf 'Reject non-regular .tekton entry: %s\n' "$invalid_tekton" >&2
+    exit 1
+  fi
+  local_tekton=$(find .tekton ! -type d -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256)
+  if [[ $local_tekton != "$known_tekton" ]]; then
+    diff <(echo "$known_tekton") <(echo "$local_tekton") >&2 || true
+    echo 'Review new .tekton targets and update the build inventory' >&2
+    exit 1
+  fi
 fi
 
 scripts/build-validation/preflight.sh
