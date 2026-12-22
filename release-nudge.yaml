@@ -1,9 +1,9 @@
 {
   "RELATED_IMAGE_ODH_MODEL_REGISTRY_OPERATOR_IMAGE": "{{RELATED_IMAGE_ODH_MODEL_REGISTRY_OPERATOR_IMAGE}}",
-  "RELATED_IMAGE_ODH_MODEL_REGISTRY_IMAGE": "quay.io/opendatahub/model-registry@sha256:4b34d54fa76d0a28d887064eded99e8c6d2c254af3d6898abcf319fbf7f2aae3",
+  "RELATED_IMAGE_ODH_MODEL_REGISTRY_IMAGE": "quay.io/opendatahub/model-registry@sha256:077380dd59ba0c967f025240e9eacadf526ca7221c758cb1b068825ad70705ac",
   "RELATED_IMAGE_POSTGRESQL_16_IMAGE": "quay.io/sclorg/postgresql-16-c10s@sha256:1da798a4228d2ebe7ec7237501c75fcd6f84d3ef1a75e23d147b6d629c78ccf2",
-  "RELATED_IMAGE_ODH_KUBE_RBAC_PROXY_IMAGE": "quay.io/opendatahub/odh-kube-rbac-proxy@sha256:a04a34815269b07874f50bfa22ad271875f0ca80e5a671af180fa0e46dddd9d9",
-  "RELATED_IMAGE_ODH_MODEL_METADATA_COLLECTION_IMAGE": "quay.io/opendatahub/odh-model-metadata-collection@sha256:21d5e97f9bd1c96a5f9647db886272d8bfe6cf88d736ee6390e1aae7168ee183",
-  "RELATED_IMAGE_ODH_MODEL_PERFORMANCE_DATA_IMAGE": "quay.io/opendatahub/odh-model-metadata-collection@sha256:21d5e97f9bd1c96a5f9647db886272d8bfe6cf88d736ee6390e1aae7168ee183",
-  "RELATED_IMAGE_ODH_MODEL_REGISTRY_JOB_ASYNC_UPLOAD_IMAGE": "quay.io/opendatahub/model-registry-job-async-upload@sha256:3d403afaada8dc5d4957ea46c6f66f97a84e0dbd056cc6baea24e35c6b85d26b"
+  "RELATED_IMAGE_ODH_KUBE_RBAC_PROXY_IMAGE": "quay.io/opendatahub/odh-kube-rbac-proxy@sha256:e9d4e6ef958a5039cf8495508de19f35d48cf2a6a070f694e7dd5186fbcbb80e",
+  "RELATED_IMAGE_ODH_MODEL_METADATA_COLLECTION_IMAGE": "quay.io/opendatahub/odh-model-metadata-collection@sha256:42939ae62c6f37b95b2a9fc157c93ad727909153fdc3e5fe696d6388aa6ebcc6",
+  "RELATED_IMAGE_ODH_MODEL_PERFORMANCE_DATA_IMAGE": "quay.io/opendatahub/odh-model-metadata-collection@sha256:42939ae62c6f37b95b2a9fc157c93ad727909153fdc3e5fe696d6388aa6ebcc6",
+  "RELATED_IMAGE_ODH_MODEL_REGISTRY_JOB_ASYNC_UPLOAD_IMAGE": "quay.io/opendatahub/model-registry-job-async-upload@sha256:bcf583ce56c9929384d5118167263b899a50c5195c042fcba0609be9846d8fdd"
 }
