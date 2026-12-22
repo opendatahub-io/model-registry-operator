@@ -1,0 +1,66 @@
+name: PR build validation
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  relevance:
+    uses: ./.github/workflows/build-relevance.yml
+
+  build-and-test-image:
+    needs: relevance
+    if: needs.relevance.outputs.relevant == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Install Kind and check YAML support
+        run: |
+          set -euo pipefail
+          go install sigs.k8s.io/kind@v0.31.0
+          if ! /usr/bin/python3 -c 'import yaml'; then
+            sudo apt-get update
+            sudo apt-get install -y python3-yaml
+          fi
+      - name: Validate upstream and odh-model-registry-operator
+        env:
+          # Downstream forks carry their own .tekton files; only ODH's are inventoried.
+          CHECK_TEKTON: ${{ github.repository == 'opendatahub-io/model-registry-operator' }}
+        run: |
+          set -euo pipefail
+          scripts/validate-build.sh 2>&1 | tee "$RUNNER_TEMP/build-validation.log"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: build-validation
+          path: ${{ runner.temp }}/build-validation.log
+          if-no-files-found: error
+          retention-days: 14
+
+  summary:
+    name: Build Validation Summary
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: always()
+    needs: [relevance, build-and-test-image]
+    env:
+      GATE: ${{ needs.relevance.result }}
+      RELEVANT: ${{ needs.relevance.outputs.relevant }}
+      VALIDATION: ${{ needs.build-and-test-image.result }}
+    steps:
+      - run: |
+          set -euo pipefail
+          echo "Gate $GATE, relevant $RELEVANT, validation $VALIDATION" >> "$GITHUB_STEP_SUMMARY"
+          case "$GATE/$RELEVANT/$VALIDATION" in
+            success/true/success|success/false/skipped) exit 0 ;;
+            *) exit 1 ;;
+          esac

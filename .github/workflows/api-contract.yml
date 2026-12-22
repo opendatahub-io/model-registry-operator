@@ -33,6 +33,9 @@ name: API contract
 # Runs on every pull request targeting main, with no path filter, so a CRD added
 # anywhere in the repository reaches the coverage job, and the checks can later
 # be made required.
+#
+# Both jobs run only in opendatahub-io. Downstream forks sync this file but do
+# not have the baseline commit, so the jobs are skipped there.
 
 on:
   pull_request:
@@ -40,6 +43,7 @@ on:
 
 jobs:
   crd-contract:
+    if: github.repository == 'opendatahub-io/model-registry-operator'
     permissions:
       contents: read
     uses: red-hat-data-services/api-contract-tests/.github/workflows/provider-crd-check.yml@latest
@@ -49,6 +53,7 @@ jobs:
       mode: enforce
 
   crd-contract-coverage:
+    if: github.repository == 'opendatahub-io/model-registry-operator'
     permissions:
       contents: read
     uses: red-hat-data-services/api-contract-tests/.github/workflows/provider-coverage-check.yml@latest
