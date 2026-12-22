@@ -18,7 +18,9 @@ trap cleanup EXIT
 # root Dockerfile covered by the upstream variant. Any other change needs review.
 known_tekton='1ff11990b38e7d832b8fdd2a8604d47f0005b2332d7caa670cb362d2f534c547  .tekton/odh-model-registry-operator-pull-request.yaml
 d5640dbc03724c08e9dd44484d30dfc9e4d91c8a29b6091a96083741701bff48  .tekton/odh-model-registry-operator-push.yaml'
-if [[ -e .tekton ]]; then
+if [[ ${CHECK_TEKTON:-true} != true ]]; then
+  echo 'Skipping the .tekton inventory check outside opendatahub-io'
+elif [[ -e .tekton ]]; then
   invalid_tekton=$(find .tekton ! -type d ! -type f -print -quit)
   if [[ -n "$invalid_tekton" ]]; then
     printf 'Reject non-regular .tekton entry: %s\n' "$invalid_tekton" >&2

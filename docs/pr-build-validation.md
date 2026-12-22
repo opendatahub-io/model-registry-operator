@@ -59,7 +59,10 @@ The downstream recipe is pinned by commit and SHA-256 and built against the
 upstream checkout. Review both linked files before updating the revision and
 digest in [validate-build.sh](../scripts/validate-build.sh). The `stable`
 branch's two local `.tekton` files are allowlisted by SHA-256; any new, changed
-or removed `.tekton` file stops the lane for inventory review. CI covers Linux x86_64.
+or removed `.tekton` file stops the lane for inventory review. The workflow
+runs this check only in `opendatahub-io/model-registry-operator`, since
+downstream repositories carry their own `.tekton` files; set `CHECK_TEKTON=false`
+to skip it locally. CI covers Linux x86_64.
 The downstream ARM64 leg, source image, index, signing, policy and downstream
 source changes are outside this check.
 
