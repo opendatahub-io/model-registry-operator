@@ -52,14 +52,15 @@ command, the pod events and the manager logs before retrying.
 
 | Source | Recipe and context | Inputs |
 | --- | --- | --- |
-| Upstream, plus the `stable` branch's local ODH `.tekton` PR and push PipelineRuns | [Dockerfile](../Dockerfile), repository root | Native TARGETOS and TARGETARCH defaults, no overrides |
+| Upstream ODH `.tekton` PR build on `main`, plus the existing PR and push PipelineRuns on `stable` | [Dockerfile](../Dockerfile), repository root | Native TARGETOS and TARGETARCH defaults, no overrides |
 | [Downstream PR PipelineRun](https://github.com/red-hat-data-services/model-registry-operator/blob/71c55d621eb1a15ddd73bfed75007356435f4dd1/.tekton/odh-model-registry-operator-pull-request.yaml) | [Dockerfile.konflux](https://github.com/red-hat-data-services/model-registry-operator/blob/71c55d621eb1a15ddd73bfed75007356435f4dd1/Dockerfile.konflux), repository root | No build arguments, SOURCE_CODE defaults to dot, CGO and strict FIPS runtime, gomod prefetch at root |
 
 The downstream recipe is pinned by commit and SHA-256 and built against the
 upstream checkout. Review both linked files before updating the revision and
-digest in [validate-build.sh](../scripts/validate-build.sh). The `stable`
-branch's two local `.tekton` files are allowlisted by SHA-256; any new, changed
-or removed `.tekton` file stops the lane for inventory review. The workflow
+digest in [validate-build.sh](../scripts/validate-build.sh). The inventory
+allows the `main` PR PipelineRun alone, or that file plus the two existing
+`stable` PipelineRuns after a sync. Any other inventory or SHA-256 checksum
+change stops the lane for review. The workflow
 runs this check only in `opendatahub-io/model-registry-operator`, since
 downstream repositories carry their own `.tekton` files; set `CHECK_TEKTON=false`
 to skip it locally. CI covers Linux x86_64.

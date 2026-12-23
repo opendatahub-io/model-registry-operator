@@ -14,21 +14,27 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
-# The stable branch carries these ODH Konflux PipelineRuns; both build the
-# root Dockerfile covered by the upstream variant. Any other change needs review.
-known_tekton='1ff11990b38e7d832b8fdd2a8604d47f0005b2332d7caa670cb362d2f534c547  .tekton/odh-model-registry-operator-pull-request.yaml
-d5640dbc03724c08e9dd44484d30dfc9e4d91c8a29b6091a96083741701bff48  .tekton/odh-model-registry-operator-push.yaml'
+# Main and stable use the same root Dockerfile. A sync to stable retains its
+# two existing PipelineRuns alongside the main PR PipelineRun.
+known_main_tekton='4e281e6366844deb3e71cb72488fe7f7c4739b545e14598269dbf3173dd5edae  .tekton/odh-model-registry-operator-main-pull-request.yaml'
+known_stable_tekton="$known_main_tekton
+1ff11990b38e7d832b8fdd2a8604d47f0005b2332d7caa670cb362d2f534c547  .tekton/odh-model-registry-operator-pull-request.yaml
+d5640dbc03724c08e9dd44484d30dfc9e4d91c8a29b6091a96083741701bff48  .tekton/odh-model-registry-operator-push.yaml"
 if [[ ${CHECK_TEKTON:-true} != true ]]; then
   echo 'Skipping the .tekton inventory check outside opendatahub-io'
-elif [[ -e .tekton ]]; then
+else
+  if [[ ! -d .tekton || -L .tekton ]]; then
+    echo 'Expected a regular .tekton directory' >&2
+    exit 1
+  fi
   invalid_tekton=$(find .tekton ! -type d ! -type f -print -quit)
   if [[ -n "$invalid_tekton" ]]; then
     printf 'Reject non-regular .tekton entry: %s\n' "$invalid_tekton" >&2
     exit 1
   fi
   local_tekton=$(find .tekton ! -type d -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256)
-  if [[ $local_tekton != "$known_tekton" ]]; then
-    diff <(echo "$known_tekton") <(echo "$local_tekton") >&2 || true
+  if [[ $local_tekton != "$known_main_tekton" && $local_tekton != "$known_stable_tekton" ]]; then
+    diff <(printf '%s\n' "$known_stable_tekton") <(printf '%s\n' "$local_tekton") >&2 || true
     echo 'Review new .tekton targets and update the build inventory' >&2
     exit 1
   fi
